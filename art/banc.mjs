@@ -80,7 +80,11 @@ function knot() {
 }
 
 // Four custom glyphs. The two pupils look towards the knot.
-function signature(ink, paper) {
+function signature(ink, paper, animate) {
+  // A separate local origin keeps each lid centred on its own pupil.
+  const eye = x => animate
+    ? `<g transform="translate(${x} 93)"><circle class="eye" r="7"/></g>`
+    : `<circle cx="${x}" cy="93" r="7"/>`;
   return `<g transform="translate(76 92)" fill="${ink}">
   <path d="M0 0H29V143H0Z"/>
   <circle cx="56" cy="93" r="52"/>
@@ -90,9 +94,9 @@ function signature(ink, paper) {
   <circle cx="166" cy="93" r="24" fill="${paper}"/>
   <path d="M229 143V43H257V54Q268 41 288 41C315 41 328 58 328 87V143H299V89Q299 68 280 68Q258 68 258 91V143Z"/>
   <path d="M436 76A52 52 0 1 0 436 110H405A24 24 0 1 1 405 76Z"/>
-  <circle cx="173" cy="93" r="7"/>
-  <circle cx="286" cy="93" r="7"/>
-  <path d="M448 128h45v15h-45z"/>
+  ${eye(173)}
+  ${eye(286)}
+  <path${animate ? ' class="cursor"' : ''} d="M448 128h45v15h-45z"/>
 </g>`;
 }
 
@@ -109,8 +113,23 @@ function banner(paper, ink, animate) {
     from { transform: rotate(0deg); }
     to { transform: rotate(360deg); }
   }
+  /* Three unevenly spaced blinks. Close in 80ms, hold 60ms, open in 140ms. */
+  @keyframes blink {
+    0%, 13%, 14.4%, 42%, 43.4%, 79%, 80.4%, 100% {
+      transform: translateY(0) scale(1, 1);
+    }
+    13.4%, 13.7%, 42.4%, 42.7%, 79.4%, 79.7% {
+      transform: translateY(1px) scale(1.45, .26);
+    }
+  }
+  @keyframes caret {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
   @media (prefers-reduced-motion: no-preference) {
     .rotor { transform-origin: 0 0; animation: turn ${period}s linear infinite; }
+    .eye { transform-origin: 0 0; animation: blink 20s ease-in-out infinite; }
+    .cursor { animation: caret 1.1s step-end infinite; }
   }
 </style>` : '';
   const hex = bytes.map(b => '0x' + b.toString(16).toUpperCase()).join('  ');
@@ -125,7 +144,7 @@ ${motion}
 <rect width="1024" height="368" rx="16" fill="${paper}"/>
 <rect x="576" y="24" width="424" height="320" fill="url(#dots)"/>
 <path stroke="${ink}" stroke-width="1.5" opacity=".7" d="M581 36h14m-7 -7v14M965 36h14m-7 -7v14M581 324h14m-7 -7v14M965 324h14m-7 -7v14"/>
-${signature(ink, paper)}
+${signature(ink, paper, animate)}
 <text x="78" y="280" font-family="monospace" font-size="19" letter-spacing="1.4" fill="${ink}" opacity=".78" xml:space="preserve">${hex}</text>
 <g transform="translate(780 184)" fill="none" stroke="${ink}" stroke-linecap="round" stroke-width="1.35">
 <g stroke-width="1.5">
