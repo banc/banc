@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 const { PI, sin, cos, hypot, atan2 } = Math;
 const tau = 2 * PI;
 const num = x => +x.toFixed(2);
+const period = 36; // Seconds per turn, one tick per second.
 const bytes = Array.from(new TextEncoder().encode('banc'));
 
 // The centreline of the trefoil viewed from a tilted camera.
@@ -24,9 +25,12 @@ function knot() {
   const box = [0, 1].map(k => {
     const values = spine.map(p => p[k]);
     const lo = Math.min(...values), hi = Math.max(...values);
-    return { mid: (lo + hi) / 2, size: hi - lo + 2 * radius };
+    return hi - lo + 2 * radius;
   });
-  const scale = Math.min(366 / box[0].size, 288 / box[1].size);
+  // Keep the projected 3D origin on the spindle. The outermost
+  // cross section must always clear the stationary index marks.
+  const reach = Math.max(...spine.map(([x, y]) => hypot(x, y))) + radius;
+  const scale = Math.min(366 / box[0], 288 / box[1], 153 / reach);
   const paths = [];
 
   // A tilted circle projects to an ellipse. Only the front half faces
@@ -66,7 +70,7 @@ function knot() {
       if (hidden) {
         flush();
       } else {
-        last = [num(scale * (px - box[0].mid)), num(scale * (py - box[1].mid))].join(' ');
+        last = [num(scale * px), num(scale * py)].join(' ');
         first ??= last;
       }
     }
@@ -92,10 +96,27 @@ function signature(ink, paper) {
 </g>`;
 }
 
-function banner(paper, ink) {
+function dial() {
+  return Array.from({ length: period }, (_, i) => {
+    const major = i % 3 === 0;
+    return `<path transform="rotate(${num(i * 360 / period)})" opacity="${major ? .5 : .28}" d="M0 -171v${major ? 9 : 4}"/>`;
+  }).join('\n');
+}
+
+function banner(paper, ink, animate) {
+  const motion = animate ? `<style>
+  @keyframes turn {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .rotor { transform-origin: 0 0; animation: turn ${period}s linear infinite; }
+  }
+</style>` : '';
   const hex = bytes.map(b => '0x' + b.toString(16).toUpperCase()).join('  ');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="368" viewBox="0 0 1024 368">
 <title>banc — four bytes and a trefoil</title>
+${motion}
 <defs>
   <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
     <circle cx="12" cy="12" r="1.1" fill="${ink}" opacity=".21"/>
@@ -107,12 +128,22 @@ function banner(paper, ink) {
 ${signature(ink, paper)}
 <text x="78" y="280" font-family="monospace" font-size="19" letter-spacing="1.4" fill="${ink}" opacity=".78" xml:space="preserve">${hex}</text>
 <g transform="translate(780 184)" fill="none" stroke="${ink}" stroke-linecap="round" stroke-width="1.35">
-${knot()}
+<g stroke-width="1.5">
+${dial()}
+</g>
+<g class="rotor">
+  <rect x="-3.5" y="-170" width="7" height="7" fill="${ink}" stroke="none"/>
+  ${knot()}
+</g>
 </g>
 </svg>\n`;
 }
 
 const ivory = '#F9F5EA', black = '#10100F';
 for (const [mode, bg, fg] of [['light', ivory, black], ['dark', black, ivory]]) {
-  writeFileSync(new URL(`./${mode}.svg`, import.meta.url), banner(bg, fg));
+  // Keep an explicit still image for hosts that isolate SVG media queries.
+  for (const animate of [true, false]) {
+    const name = animate ? `${mode}-spin.svg` : `${mode}.svg`;
+    writeFileSync(new URL(name, import.meta.url), banner(bg, fg, animate));
+  }
 }
